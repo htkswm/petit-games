@@ -7,7 +7,7 @@ const KEY = [
   { el: 33, az: -62, sun: '#ffdcbc', si: 2.5, hs: '#cfe2f7', hg: '#f7dcc6', hi: 1.5, top: '#93cbf2', hor: '#ffd8cb', soft: '#ffd0b8', lamp: 0, star: 0, ex: 1.0 },
   { el: 50, az: -38, sun: '#fff1da', si: 2.7, hs: '#cbe6f6', hg: '#f3e2c8', hi: 1.55, top: '#86c8ee', hor: '#e9f5ee', soft: '#ffd9bd', lamp: 0, star: 0, ex: 1.0 },
   { el: 21, az: 58, sun: '#ffb587', si: 2.6, hs: '#e3d0f0', hg: '#f8cbb2', hi: 1.75, top: '#ab9fe0', hor: '#ffcbae', soft: '#ff9f86', lamp: 0.8, star: 0, ex: 1.0 },
-  { el: 46, az: 24, sun: '#aebcf5', si: 1.15, hs: '#8790d8', hg: '#7d6fa6', hi: 1.4, top: '#38427f', hor: '#8f88c6', soft: '#8f8fe0', lamp: 1, star: 1, ex: 1.05 },
+  { el: 35, az: 24, sun: '#aebcf5', si: 1.15, hs: '#8790d8', hg: '#7d6fa6', hi: 1.4, top: '#38427f', hor: '#8f88c6', soft: '#8f8fe0', lamp: 1, star: 1, ex: 1.05 },
 ].map((k) => ({ ...k, ...Object.fromEntries(['sun', 'hs', 'hg', 'top', 'hor', 'soft'].map((n) => [n, new THREE.Color(k[n])])) }));
 
 export class Sky {
@@ -22,7 +22,7 @@ export class Sky {
         float h(vec3 p){ return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }
         void main(){ vec3 n = normalize(d); float y = max(n.y, 0.0); vec3 c = mix(hor, top, 1.0 - pow(1.0 - y, 2.6));
           float a = max(dot(n, sd), 0.0); c += sc * (0.16 * pow(a, 6.0) + 0.3 * pow(a, 60.0)) + sc * 1.6 * smoothstep(0.99885, 0.99915, a);
-          if (star > 0.01) { vec3 g = n * 34.0, i = floor(g); float r = h(i); vec3 o = vec3(h(i + 1.3), h(i + 2.7), h(i + 4.1)) * 0.6 + 0.2; float s = step(0.955, r) * smoothstep(0.15, 0.06, length(g - i - o)); c += vec3(1.0, 0.95, 0.8) * s * star * smoothstep(0.04, 0.3, n.y) * (0.75 + 0.25 * sin(uTime * 1.5 + r * 900.0)); }
+          if (star > 0.01) { vec3 g = n * 34.0, i = floor(g); float r = h(i); vec3 o = vec3(h(i + 1.3), h(i + 2.7), h(i + 4.1)) * 0.6 + 0.2; float s = step(0.91, r) * mix(0.35, 1.0, fract(r * 777.0)) * smoothstep(0.15, 0.06, length(g - i - o)); c += vec3(1.0, 0.95, 0.8) * s * star * (1.0 - smoothstep(0.9975, 0.9988, a)) * smoothstep(0.04, 0.3, n.y) * (0.75 + 0.25 * sin(uTime * 1.5 + r * 900.0)); }
           gl_FragColor = vec4(c, 1.0); }` });
     this.dome = new THREE.Mesh(new THREE.SphereGeometry(190, 32, 20), this.mat); this.dome.renderOrder = -1; this.dome.frustumCulled = false; scene.add(this.dome);
   }

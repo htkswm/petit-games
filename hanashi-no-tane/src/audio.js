@@ -50,6 +50,7 @@ export class Audio {
       bloom: () => { [60, 67, 72, 76, 79, 83, 86, 91].forEach((n, i) => T(n, i * 0.06, 1.3, 0.085)); this.tone(200, t, 0.35, 0.1, { bend: 800 }); }, shake: () => [0, 0.12, 0.24].forEach((d) => this.puff(t + d, 0.11, 2300, 0.22, 0.7)),
       poke: () => this.tone(520, t, 0.1, 0.14, { bend: 340 }), sniff: () => [0, 0.16].forEach((d) => this.puff(t + d, 0.09, 1700, 0.16, 1.5)), splash: () => { this.puff(t, 0.5, 900, 0.35, 0.6); [0.1, 0.2, 0.32].forEach((d) => this.tone(500 + Math.random() * 500, t + d, 0.1, 0.05, { bend: 1200 })); },
       lamp: () => [64, 71, 76, 83].forEach((n, i) => T(n, i * 0.11, 1.2, 0.1)), star: () => { for (let i = 0; i < 14; i++) T(100 - i * 2, i * 0.055, 0.35, 0.05); T(84, 0.95, 1.2, 0.14); }, soft: () => this.puff(t, 0.16, 600, 0.12, 0.5),
+      whale: () => { this.tone(98, t, 2.6, 0.07, { ...w, bend: 147, attack: 0.5 }); this.tone(196, t + 1.5, 2.4, 0.04, { ...w, bend: 131, attack: 0.5 }); }, chirp: () => [0, 0.16, 0.42].forEach((d, i) => this.tone(1500 + i * 180, t + d, 0.11, 0.022, { ...w, bend: 2100, attack: 0.02 })), float: () => [79, 86, 91].forEach((n, i) => T(n, i * 0.16, 1.4, 0.028)),
       party: () => [60, 64, 67, 72, 76, 79, 84, 88, 91, 96].forEach((n, i) => T(n, i * 0.09, 1.8, 0.1)),
     })[name]?.();
   }

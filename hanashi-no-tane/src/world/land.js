@@ -3,7 +3,7 @@ import { smooth, lerp, clamp, noise2, fbm2, hex, mix3 } from '../util.js';
 
 export const SPOT = {
   home: [0, 0], pot: [-7.5, -7.5], grove: [-26, -5], wind: [18, -21], onsen: [-6, -29],
-  pond: [21, 9], woods: [-19, 20], beach: [4, 34], isle: [42, 37],
+  pond: [21, 9], woods: [-19, 20], beach: [4, 34], isle: [42, 37], look: [29.5, -6],
 };
 export const POND = { x: 21, z: 9, r: 6.6, y: 0.86 }, SPA = { x: -6, z: -29, r: 3.1, y: 1.24 }, SEA = 0;
 const d2 = (x, z, p) => Math.hypot(x - p[0], z - p[1]);
@@ -18,6 +18,7 @@ export function height(x, z) {
   const land = smooth(2, 9, d);
   h += fbm2(x * 0.075 + 3, z * 0.075) * 0.75 * land;
   h += 4.4 * smooth(15, 1.5, d2(x, z, SPOT.wind)) + 1.5 * smooth(14, 2, d2(x, z, SPOT.woods)) + 0.9 * smooth(5.5, 1, d2(x, z, SPOT.isle));
+  h += 5.9 * smooth(14, 3, d2(x, z, SPOT.look)) * land; // みはらしの丘。島でいちばん高い
   h = lerp(h, 1.3, smooth(9.5, 5.5, d2(x, z, SPOT.home))); h = lerp(h, 1.45, smooth(6.5, 3.6, d2(x, z, SPOT.pot)));
   const pd = Math.hypot(x - POND.x, z - POND.z) + noise2(x * 0.45, z * 0.45) * 0.55;
   h = lerp(h, POND.y + 0.16, smooth(POND.r + 4, POND.r + 0.7, pd)); h = lerp(h, POND.y - 1, smooth(POND.r + 0.5, POND.r - 2.2, pd));
@@ -57,8 +58,14 @@ export const PATHS = [
   [[13.4, 11.2], [19, 19.5], [26, 23], [32.2, 27.4]], [[38.2, 33.2], [40.4, 35.6]],
   [[-3.6, -1.6], [-5.6, -4.2]],
 ];
+// みはらしの丘への道。あとから足したので分けておく(PATHS に入れると、木の並びが島じゅうで変わる)
+export const PATHS2 = [[[9, -9], [15, -10.6], [21, -10.2], [25.8, -8.2]]];
 const seg = (x, z, a, b) => { const dx = b[0] - a[0], dz = b[1] - a[1], t = clamp(((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz)); return Math.hypot(x - a[0] - dx * t, z - a[1] - dz * t); };
-export const pathDist = (x, z) => { let d = 99; for (const p of PATHS) for (let i = 1; i < p.length; i++) d = Math.min(d, seg(x, z, p[i - 1], p[i])); return d; };
+const nearest = (list, x, z) => { let d = 99; for (const p of list) for (let i = 1; i < p.length; i++) d = Math.min(d, seg(x, z, p[i - 1], p[i])); return d; };
+export const pathDist = (x, z) => nearest(PATHS, x, z);
+const trail = (x, z) => Math.min(nearest(PATHS, x, z), nearest(PATHS2, x, z));
+// 丘のてっぺんと道をあける。tall は、ながめをさえぎる高い物(木)
+export const cleared = (x, z, tall) => { const d = d2(x, z, SPOT.look); return nearest(PATHS2, x, z) < (tall ? 2.4 : 1.5) || d < (tall ? 11 : 5.6) || (tall && x > SPOT.look[0] && d < 17); };
 
 // 足もとの影と、草を生やさない所。置いた物があとから足す
 export const feet = [];
@@ -67,7 +74,7 @@ export const footprint = (x, z) => { let s = 0; for (const f of feet) { const d 
 const C = Object.fromEntries(Object.entries({ mint: '#a9dcb4', leaf: '#c4dd93', butter: '#ece5a0', teal: '#93d3cc', pale: '#d8efbd', sand: '#f7e4c4', wet: '#dcc3a0', path: '#f0dcbf', soil: '#b98a78', bed: '#8fc4c4' }).map(([k, v]) => [k, hex(v)]));
 export function grassy(x, z) {
   const d = inland(x, z);
-  let g = smooth(3.2, 5.2, d + noise2(x * 0.5, z * 0.5) * 1.2) * smooth(0.55, 1.25, pathDist(x, z) + noise2(x * 1.7, z * 1.7) * 0.22);
+  let g = smooth(3.2, 5.2, d + noise2(x * 0.5, z * 0.5) * 1.2) * smooth(0.55, 1.25, trail(x, z) + noise2(x * 1.7, z * 1.7) * 0.22);
   g *= smooth(POND.r + 0.4, POND.r + 1.5, Math.hypot(x - POND.x, z - POND.z)) * smooth(SPA.r + 0.9, SPA.r + 1.9, Math.hypot(x - SPA.x, z - SPA.z)) * smooth(4.4, 5.1, Math.hypot(x, z));
   return g;
 }
@@ -76,7 +83,7 @@ export function groundColor(x, z) {
   let k = mix3(C.leaf, C.mint, smooth(-0.25, 0.3, a)); k = mix3(k, C.butter, smooth(0.08, 0.42, b) * 0.85); k = mix3(k, C.teal, smooth(0.12, 0.45, -b) * 0.8); k = mix3(k, C.pale, smooth(0.4, 0.75, c) * 0.6);
   const d = inland(x, z), pd = Math.hypot(x - POND.x, z - POND.z), sd = Math.hypot(x - SPA.x, z - SPA.z), hd = Math.hypot(x, z);
   k = mix3(C.sand, k, smooth(3, 4.6, d + noise2(x * 0.5, z * 0.5) * 1.2)); k = mix3(k, C.wet, smooth(0.9, -0.3, d) * 0.6);
-  k = mix3(k, C.path, smooth(1.15, 0.6, pathDist(x, z) + noise2(x * 1.7, z * 1.7) * 0.22) * smooth(1, 3, d));
+  k = mix3(k, C.path, smooth(1.15, 0.6, trail(x, z) + noise2(x * 1.7, z * 1.7) * 0.22) * smooth(1, 3, d));
   k = mix3(k, C.path, smooth(5, 4.3, hd)); k = mix3(k, C.soil, smooth(3.75, 3.45, hd + noise2(x * 1.3, z * 1.3) * 0.12) * smooth(1.05, 1.25, hd));
   k = mix3(k, C.bed, smooth(POND.r + 0.6, POND.r - 0.8, pd)); k = mix3(k, C.path, smooth(SPA.r + 1.6, SPA.r + 0.7, sd));
   return k;

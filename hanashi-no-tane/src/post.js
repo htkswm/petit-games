@@ -5,6 +5,7 @@ const VERT = 'varying vec2 uv0; void main(){ uv0 = uv; gl_Position = vec4(positi
 const pass = (frag, uniforms) => new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: `varying vec2 uv0;\n${frag}`, uniforms, depthTest: false, depthWrite: false });
 const RT = (samples = 0, depth = false, small = false) => new THREE.WebGLRenderTarget(4, 4, { ...(small ? { format: THREE.RGBFormat, type: THREE.UnsignedInt101111Type } : { type: THREE.HalfFloatType }), samples, depthBuffer: depth });
 
+// 空そのものはぼかさない。ぼかすと、空を背にした物のふちがにじみ、星も消える
 export class Post {
   constructor(renderer, samples) {
     this.r = renderer; const small = !!renderer.getContext().getExtension('EXT_color_buffer_float'); this.main = RT(samples, true, small); // 透明度のいらない所は、半分の大きさの形式で済ませる
@@ -13,11 +14,12 @@ export class Post {
     const V = () => ({ value: new THREE.Vector2() });
     this.pre = pass(`uniform sampler2D t, z; uniform vec2 px, nf; uniform float focus, power;
       void main(){ vec3 c = vec3(0.0); float m = 0.0;
-        for (int i = 0; i < 4; i++) { vec2 o = uv0 + (vec2(float(i & 1), float(i >> 1)) - 0.5) * px; vec3 s = min(texture2D(t, o).rgb, vec3(6.0)); c += s; float d = nf.x * nf.y / (nf.y - texture2D(z, o).r * (nf.y - nf.x)); m = max(m, clamp((abs(d - focus) / focus - 0.13) * power, 0.0, 1.0) * (d < focus ? 0.8 : 1.0)); }
+        // m の符号: 正は奥のぼけ、負は手前のぼけ、0 は空。くっきり見せる物は、空と区別するため小さな負にする
+        for (int i = 0; i < 4; i++) { vec2 o = uv0 + (vec2(float(i & 1), float(i >> 1)) - 0.5) * px; vec3 s = min(texture2D(t, o).rgb, vec3(6.0)); c += s; float e = texture2D(z, o).r, d = nf.x * nf.y / (nf.y - e * (nf.y - nf.x)); if (e < 0.99999) { float b = clamp((abs(d - focus) / focus - 0.13) * power, 0.0, 1.0), s1 = b < 0.004 ? -0.004 : d < focus ? -b * 0.8 : b; if (abs(s1) > abs(m)) m = s1; } }
         gl_FragColor = vec4(c * 0.25, m); }`, { t: { value: null }, z: { value: null }, px: V(), nf: V(), focus: { value: 10 }, power: { value: 1.25 } });
     this.disc = pass(`uniform sampler2D t; uniform vec2 px; uniform float size;
-      void main(){ vec4 c = texture2D(t, uv0); vec3 s = c.rgb; float w = 1.0, big = c.a;
-        for (int i = 1; i < 26; i++) { float f = float(i), r = sqrt(f / 25.0), a = f * 2.39996; vec4 q = texture2D(t, uv0 + vec2(cos(a), sin(a)) * r * size * px); float k = smoothstep(r - 0.22, r + 0.12, q.a); s += q.rgb * k; w += k; big = max(big, q.a * k * 0.85); }
+      void main(){ vec4 c = texture2D(t, uv0); vec3 s = c.rgb; float w = 1.0, big = abs(c.a), room = c.a < -0.002 ? 0.0 : c.a < 0.002 ? 1.0 : c.a; // 奥のぼけは、手前の物にはかぶせない
+        for (int i = 1; i < 26; i++) { float f = float(i), r = sqrt(f / 25.0), a = f * 2.39996; vec4 q = texture2D(t, uv0 + vec2(cos(a), sin(a)) * r * size * px); float b = q.a < 0.0 ? -q.a : min(q.a, room), k = smoothstep(r - 0.22, r + 0.12, b); s += q.rgb * k; w += k; big = max(big, b * k * 0.85); }
         gl_FragColor = vec4(s / w, big); }`, { t: { value: null }, px: V(), size: { value: 9 } });
     this.blur = pass(`uniform sampler2D t; uniform vec2 dir; uniform float cut;
       void main(){ vec3 c = vec3(0.0); float w = 0.0; for (int i = -4; i <= 4; i++) { float g = exp(-float(i * i) / 7.0); vec3 s = texture2D(t, uv0 + dir * float(i)).rgb; if (cut > 0.0) s *= smoothstep(cut, cut + 0.9, max(s.r, max(s.g, s.b))); c += s * g; w += g; } gl_FragColor = vec4(c / w, 1.0); }`, { t: { value: null }, dir: V(), cut: { value: 0 } });

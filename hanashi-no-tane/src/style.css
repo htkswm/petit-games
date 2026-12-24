@@ -39,9 +39,13 @@ kbd { display: inline-block; min-width: 1.55em; padding: 0 .4em; border-radius: 
 .load { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 14px; background: #fbeee2; transition: opacity .8s, visibility 0s .8s; opacity: 0; visibility: hidden; } [data-mode="load"] .load { opacity: 1; visibility: visible; transition: none; } .load i { width: 210px; height: 14px; border-radius: 9px; background: #f1dfcd; overflow: hidden; } .load b { display: block; height: 100%; width: 0; border-radius: 9px; background: var(--pop); }
 /* 話しているあいだは、ほかの文字をしまう */
 .busy .tools, .busy .tip, .busy .toast { opacity: 0 !important; } .busy .tools button { pointer-events: none !important; } .tools { transition: opacity .25s; }
-.nohud .hud, .nohud .tip, .nohud .prompt { opacity: 0 !important; } [data-mode="rest"] .prompt { opacity: 0 !important; pointer-events: none; }
+.nohud .hud, .nohud .tip, .nohud .prompt, .nohud .gaze { opacity: 0 !important; }
+.gaze { position: absolute; left: 50%; bottom: max(14px, env(safe-area-inset-bottom)); transform: translateX(-50%); display: flex; gap: 10px; opacity: 0; visibility: hidden; transition: opacity .6s; } .gaze button { padding: .35em 1.1em; border-radius: 1.5em; background: var(--paper); box-shadow: 0 3px 0 var(--edge); white-space: nowrap; } .gaze kbd { margin-left: .5em; }
+[data-gaze][data-mode="play"] .gaze { opacity: 1; visibility: visible; } [data-gaze] .gaze button { pointer-events: auto; } [data-gaze] .tip { opacity: 0 !important; } [data-gaze] .toast { bottom: auto; top: 7%; } [data-gaze] #c { cursor: grab; }
+.calm .hud, .calm .gaze, .busy .gaze { opacity: 0 !important; } .calm .tools button, .calm .gaze button, .busy .gaze button { pointer-events: none !important; } .calm #c { cursor: none !important; } [data-mode="rest"] .prompt { opacity: 0 !important; pointer-events: none; }
 #err { position: absolute; inset: 0; display: grid; place-content: center; padding: 24px; background: #fbeee2; text-align: center; }
 @media (hover: none) and (pointer: coarse) { kbd { display: none; } .how .pc { display: none; } .how .sp { display: grid; } .prompt { padding-left: 1.05em; } }
-@media (max-width: 720px) { body { font-size: 15px; } .how > div { grid-template-columns: auto auto; } .tip { top: 66px; max-width: 88vw; } .tools { flex-wrap: wrap; gap: 6px; right: 12px; } .talk { padding: 1.2em 1.2em 1em; } .talk p { font-size: 1.12em; } .title { padding-bottom: 28px; } }
+@media (max-width: 1320px) { .gaze { bottom: 68px; } }
+@media (max-width: 720px) { body { font-size: 15px; } .how > div { grid-template-columns: auto auto; } .tip { top: 66px; max-width: 88vw; } .tools { flex-wrap: wrap; gap: 6px; right: 12px; } .gaze { bottom: 108px; } .talk { padding: 1.2em 1.2em 1em; } .talk p { font-size: 1.12em; } .title { padding-bottom: 28px; } }
 @media (max-height: 480px) { .title h1 { font-size: 3rem; } .how { display: none; } .card { padding: 1.1em 1.4em 1em; } }
 @media (prefers-reduced-motion: reduce) { .talk em { animation: none !important; } }

@@ -41,7 +41,7 @@ export class Cat extends Actor {
     const arm = clay([{ f: cap(0, 0, 0, 0, -0.2, 0.02, 0.078, 0.088), c: K.milk }], fine), leg = clay([{ f: U(0.05, cap(0, 0, 0, 0, -0.16, 0, 0.1, 0.095), egg(0, -0.2, 0.045, 0.105, 0.085, 0.145)), c: K.milk }], fine);
     this.arms = [-1, 1].map((s) => G(this.hip, s * 0.215, 0.36, 0.03, arm)); this.legs = [-1, 1].map((s) => G(this.in, s * 0.135, 0.29, 0, leg));
     this.tail = G(this.hip, 0, 0.06, -0.22, clay([{ f: rope([[0, 0, 0], [0, 0.03, -0.2], [0, 0.2, -0.33], [0, 0.4, -0.34], [0, 0.52, -0.26]], 0.07, 0.06), c: K.milk, paint: (x, y, z, c) => (y > 0.33 ? hex(K.peach) : c) }], fine));
-    this.walk = 0; this.phase = 0; this.sit = 0; this.cheer = 0; this.air = 0; this.vy = 0; this.sniff = 0; this.mode = 'stand'; this.soak = 0;
+    this.walk = 0; this.phase = 0; this.sit = 0; this.lie = 0; this.cheer = 0; this.air = 0; this.vy = 0; this.sniff = 0; this.mode = 'stand'; this.soak = 0;
   }
   hop() { if (this.air <= 0 && this.mode === 'stand') { this.vy = 4.1; this.air = 0.001; return true; } return false; }
   // 位置はなめらかに、姿勢はコマ送りに
@@ -49,17 +49,18 @@ export class Cat extends Actor {
     this.t += dt; this.winks(dt);
     this.walk = damp(this.walk, Math.min(1.35, speed / 3.6), 12, dt); this.phase += dt * (5.4 + speed * 1.55) * (speed > 0.15 ? 1 : 0.001);
     if (this.air > 0) { this.vy -= 13.5 * dt; this.air += this.vy * dt; if (this.air <= 0) { this.air = 0; this.land = 1; } }
-    this.land = damp(this.land || 0, 0, 9, dt); this.sit = damp(this.sit, this.mode === 'sit' || this.mode === 'soak' ? 1 : 0, 7, dt); this.cheer = Math.max(0, this.cheer - dt); this.sniff = Math.max(0, this.sniff - dt);
-    this.in.position.y = this.air;
+    this.land = damp(this.land || 0, 0, 9, dt); this.sit = damp(this.sit, this.mode === 'sit' || this.mode === 'soak' ? 1 : 0, 7, dt); this.lie = damp(this.lie, this.mode === 'lie' ? 1 : 0, 6, dt); this.cheer = Math.max(0, this.cheer - dt); this.sniff = Math.max(0, this.sniff - dt);
+    const Z = this.lie; this.in.position.y = this.air + Z * 0.27; // あおむけに寝ころぶときは、足もとを軸にうしろへ倒す
     if (!tick) return;
+    this.in.rotation.x = -1.5 * Z;
     const w = this.walk, p = this.phase, s = Math.sin(p), t = this.t, S = this.sit, up = smooth(0, 0.25, this.cheer), br = Math.sin(t * 1.9) * 0.012, fly = this.air > 0.05 ? 1 : 0;
     const sq = 1 - this.land * 0.2 + br - Math.abs(Math.cos(p)) * 0.045 * w + fly * 0.07;
     this.hip.position.set(0, lerp(0.3 + Math.abs(s) * 0.055 * w, 0.2, S), 0); this.hip.scale.set(1 / Math.sqrt(sq), sq, 1 / Math.sqrt(sq));
     this.hip.rotation.set(0.1 * w - 0.05 * S, 0, Math.cos(p) * 0.075 * w);
-    this.head.rotation.set(-0.06 * w + Math.sin(t * 0.9) * 0.025 + (this.shut ? 0.2 : 0) + (this.sniff > 0 ? 0.12 + Math.sin(t * 26) * 0.05 : 0) - up * 0.18, Math.sin(t * 0.47) * 0.1 * (1 - w), Math.cos(p) * -0.06 * w + Math.sin(t * 0.61) * 0.03);
-    this.arms.forEach((a, i) => { const d = i ? 1 : -1; a.rotation.set(lerp(-s * d * 0.75 * w, -0.35, S) * (1 - up), 0, d * (0.28 + fly * 1.0 + up * (2.35 + Math.sin(t * 13) * 0.18))); });
-    this.legs.forEach((l, i) => { const d = i ? 1 : -1; l.position.y = lerp(0.29 + Math.max(0, s * d) * 0.07 * w, 0.17, S); l.position.z = lerp(0, 0.17, S); l.rotation.x = lerp(s * d * 0.8 * w - fly * 0.4, -1.45, S); l.rotation.z = d * 0.18 * S; });
-    this.tail.rotation.set(-0.15 + Math.sin(t * 1.3) * 0.08, Math.sin(t * 1.7 + p * 0.4) * (0.28 + w * 0.2), 0);
+    this.head.rotation.set(-0.06 * w + Math.sin(t * 0.9) * 0.025 + (this.shut ? 0.2 : 0) + (this.sniff > 0 ? 0.12 + Math.sin(t * 26) * 0.05 : 0) - up * 0.18, Math.sin(t * 0.47) * (0.1 + 0.12 * Z) * (1 - w) - 0.5 * Z, Math.cos(p) * -0.06 * w + Math.sin(t * 0.61) * 0.03);
+    this.arms.forEach((a, i) => { const d = i ? 1 : -1; a.rotation.set(lerp(-s * d * 0.75 * w, -0.35, S) * (1 - up) - Z * (i ? 0.75 : 0.15), 0, d * (0.28 + fly * 1.0 + up * (2.35 + Math.sin(t * 13) * 0.18) + (i ? 0 : 0.75) * Z)); });
+    this.legs.forEach((l, i) => { const d = i ? 1 : -1; l.position.y = lerp(0.29 + Math.max(0, s * d) * 0.07 * w, 0.17, S); l.position.z = lerp(0, 0.17, S); l.rotation.x = lerp(s * d * 0.8 * w - fly * 0.4, -1.45, S); l.rotation.z = d * 0.18 * S + d * 0.16 * Z; if (Z > 0.01) l.rotation.x -= Z * (0.12 + (i ? 0 : Math.max(0, Math.sin(t * 1.15)) * 0.3)); });
+    this.tail.rotation.set(-0.15 + Math.sin(t * 1.3) * 0.08, Math.sin(t * 1.7 + p * 0.4) * (0.28 + w * 0.2) + 1.35 * Z, 0);
   }
 }
 
