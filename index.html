@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>petit-games | ちいさなブラウザゲーム</title>
+<meta name="description" content="ブラウザですぐ遊べる、ちいさなゲームを置いています。">
+<meta name="theme-color" content="#fdf1e6">
+<style>
+:root { color-scheme: light; --ink: #5a4450; --soft: #8b7380; --paper: #fffaf2; --edge: #ecdac7; --pop: #c9574f; }
+* { box-sizing: border-box; }
+body { margin: 0; min-height: 100vh; background: #fdf1e6; color: var(--ink); font: 500 17px/1.8 "Hiragino Maru Gothic ProN", "BIZ UDPGothic", "Yu Gothic UI", "Noto Sans JP", system-ui, sans-serif; line-break: strict; word-break: auto-phrase; }
+main { width: min(1040px, 100% - 36px); margin: 0 auto; padding: clamp(36px, 8vw, 84px) 0 72px; }
+h1 { margin: 0; font-size: clamp(2.3rem, 7vw, 4rem); line-height: 1.1; letter-spacing: -.02em; color: #e58f84; text-shadow: 0 2px 0 #fff, 0 5px 0 #f3cfc0; }
+header p { margin: .9em 0 0; color: var(--soft); }
+ul { display: grid; gap: 28px; margin: clamp(30px, 5vw, 52px) 0 0; padding: 0; list-style: none; }
+.game { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); align-items: center; border-radius: 38px 34px 40px 32px; background: var(--paper); box-shadow: 0 7px 0 var(--edge); color: inherit; text-decoration: none; overflow: hidden; transition: transform .25s cubic-bezier(.3, 1.6, .5, 1), box-shadow .25s; }
+.game:hover { transform: translateY(-4px); box-shadow: 0 11px 0 var(--edge); }
+.game:focus-visible { outline: 4px solid var(--pop); outline-offset: 5px; }
+.game img { display: block; width: 100%; height: 100%; aspect-ratio: 16 / 9; object-fit: cover; }
+.game div { padding: 26px clamp(22px, 3vw, 36px); }
+h2 { margin: 0 0 .35em; font-size: clamp(1.45rem, 3vw, 1.95rem); line-height: 1.35; }
+.game p { margin: 0; }
+.game small { display: block; margin-top: .9em; color: var(--soft); font-size: .84em; }
+.game b { display: inline-block; margin-top: 1.1em; padding: .3em 1.5em; border-radius: 2em; background: var(--pop); color: #fff; box-shadow: 0 4px 0 #a8443d; }
+@media (max-width: 720px) { .game { grid-template-columns: 1fr; } }
+@media (prefers-reduced-motion: reduce) { .game { transition: none; } .game:hover { transform: none; } }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>petit-games</h1>
+    <p>ブラウザですぐ遊べる、ちいさなゲームを置いています。</p>
+  </header>
+  <ul>
+    <li><a class="game" href="./hanashi-no-tane/">
+      <img src="./hanashi-no-tane/thumb.jpg" width="960" height="540" alt="粘土の島の花だんに、色とりどりの花が咲いている。そばに、ねことモグラが立っている。">
+      <div>
+        <h2>はなしのたね</h2>
+        <p>粘土の島を歩いて、おしゃべりのたねを探そう。植えると花が咲いて、お題を1つくれます。</p>
+        <small>パソコン・スマートフォン / 10〜20分くらい / 音が出ます</small>
+        <b>あそぶ</b>
+      </div>
+    </a></li>
+  </ul>
+</main>
+</body>
+</html>

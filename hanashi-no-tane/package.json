@@ -1,0 +1,15 @@
+{
+  "name": "hanashi-no-tane",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "粘土の島をのんびり歩いて、おしゃべりのお題が咲く種を集めるゲーム",
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "node test/world.mjs"
+  },
+  "dependencies": {
+    "esbuild": "^0.28.2",
+    "three": "^0.188.0"
+  }
+}
