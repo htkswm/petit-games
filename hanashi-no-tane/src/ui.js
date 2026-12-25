@@ -11,7 +11,7 @@ export class UI {
     this.tools = el('div', 'tools', '', this.hud);
     for (const [k, name, key] of [['smell', 'くんくん', 'C'], ['note', 'おだい帳', 'N'], ['rest', 'ひとやすみ', 'F'], ['menu', 'メニュー', 'Esc']]) btn(this.tools, `t-${k}`, `${name}<kbd>${key}</kbd>`, () => on(k));
     this.tip = el('div', 'tip', '', root); this.prompt = btn(root, 'prompt', '', () => on('act')); this.toastBox = el('div', 'toast', '', root); this.toastBox.setAttribute('aria-live', 'polite');
-    this.gz = el('div', 'gaze', '', root); this.swap = btn(this.gz, '', '', () => on('swap')); btn(this.gz, '', 'おきあがる<kbd>スペース</kbd>', () => on('up'));
+    this.gz = el('div', 'gaze', '', root); this.swap = btn(this.gz, '', '', () => on('swap')); this.up = btn(this.gz, '', 'おきあがる<kbd>スペース</kbd>', () => on('up')); this.fin = btn(this.gz, 'fin', 'エンディングを見る<kbd>G</kbd>', () => on('ending')); this.quit = btn(this.gz, '', 'エンディングをとじる<kbd>スペース</kbd>', () => on('quit')); this.end = el('div', 'end', '', root); this.end.setAttribute('aria-live', 'polite');
     this.talk = el('div', 'talk', '<b></b><p></p><em>▼</em>', root); this.talk.addEventListener('click', () => this.next());
     this.card = el('div', 'card', '<small></small><p></p><div class="row"></div>', root);
     this.note = el('div', 'panel note', '<h2>おだい帳</h2><p class="sub"></p><ol></ol><div class="row"></div>', root); this.menu = el('div', 'panel menu', '<h2>メニュー</h2>', root);
@@ -38,7 +38,10 @@ export class UI {
   sound(on) { this.snd.classList.toggle('on', on); }
   hint(t) { this.tip.textContent = t || ''; this.tip.classList.toggle('on', !!t); }
   ask(label, x, y) { const p = this.prompt; if (!label) { p.classList.remove('on'); this.label = null; return; } if (this.label !== label) { p.innerHTML = `<kbd>E</kbd>${label}`; this.label = label; } p.classList.add('on'); p.style.transform = `translate(-50%, -100%) translate(${x}px, ${y}px)`; }
-  gaze(k) { if (k) { document.body.dataset.gaze = k; this.swap.innerHTML = `${k === 'sky' ? '遠くをながめる' : '空をながめる'}<kbd>E</kbd>`; } else delete document.body.dataset.gaze; }
+  // k: 'sky' 'far' 'end'(エンディング中)。fin: エンディングを見られるか
+  gaze(k, fin) { if (!k) { delete document.body.dataset.gaze; return; } document.body.dataset.gaze = k; const end = k === 'end'; this.swap.hidden = this.up.hidden = end; this.fin.hidden = end || !fin; this.quit.hidden = !end; if (end) this.toastBox.classList.remove('on'); else this.swap.innerHTML = `${k === 'sky' ? '遠くをながめる' : '空をながめる'}<kbd>E</kbd>`; }
+  // エンディングの文字。1 文字ずつ、ぽこぽこと出す
+  credit(c, big) { const e = this.end; if (!c) { e.classList.remove('on'); return; } const [head, lines, tail] = c; let n = 0; const wait = (d = 1) => `style="animation-delay:${((n += d) * 0.085).toFixed(2)}s"`; e.className = `end${big ? ' big' : ''}`; e.innerHTML = `<div>${head ? `<small>${head}</small>` : ''}${lines.map((l) => `<p>${[...l].map((x) => `<span ${wait()}>${x === ' ' ? '&nbsp;' : x}</span>`).join('')}</p>`).join('')}${tail ? `<small class="tail" ${wait(14)}>${tail}</small>` : ''}</div>`; void e.offsetWidth; e.classList.add('on'); }
   say(who, lines, done) { this.q = [...lines]; this.done = done; this.who = who; this.talk.querySelector('b').textContent = who.name; this.talk.classList.toggle('plain', !who.name); this.talk.classList.add('on'); this.next(true); }
   next(first) {
     const p = this.talk.querySelector('p');

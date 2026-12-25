@@ -40,7 +40,14 @@ kbd { display: inline-block; min-width: 1.55em; padding: 0 .4em; border-radius: 
 /* 話しているあいだは、ほかの文字をしまう */
 .busy .tools, .busy .tip, .busy .toast { opacity: 0 !important; } .busy .tools button { pointer-events: none !important; } .tools { transition: opacity .25s; }
 .nohud .hud, .nohud .tip, .nohud .prompt, .nohud .gaze { opacity: 0 !important; }
-.gaze { position: absolute; left: 50%; bottom: max(14px, env(safe-area-inset-bottom)); transform: translateX(-50%); display: flex; gap: 10px; opacity: 0; visibility: hidden; transition: opacity .6s; } .gaze button { padding: .35em 1.1em; border-radius: 1.5em; background: var(--paper); box-shadow: 0 3px 0 var(--edge); white-space: nowrap; } .gaze kbd { margin-left: .5em; }
+.gaze { position: absolute; left: 50%; bottom: max(14px, env(safe-area-inset-bottom)); transform: translateX(-50%); display: flex; flex-wrap: wrap; justify-content: center; width: max-content; max-width: calc(100vw - 24px); gap: 10px; opacity: 0; visibility: hidden; transition: opacity .6s; } .gaze button { padding: .35em 1.1em; border-radius: 1.5em; background: var(--paper); box-shadow: 0 3px 0 var(--edge); white-space: nowrap; } .gaze kbd { margin-left: .5em; }
+.gaze .fin { background: var(--pop); color: #fff; box-shadow: 0 3px 0 var(--pop-d); } .gaze .fin kbd { background: #ffffff40; color: #fff; }
+/* エンディング。--fs は文字の大きさで、花の輪の大きさとそろえてある(src/ending.js の letter) */
+.end { position: absolute; inset: 0; opacity: 0; transition: opacity .9s; text-align: center; } .end.on { opacity: 1; transition-duration: .3s; } .end > div { position: absolute; left: 50%; top: 35%; transform: translate(-50%, -50%); white-space: nowrap; }
+.end p { margin: 0; font-size: calc(var(--fs) * .66); line-height: 1.42; color: #fffaf1; text-shadow: 0 .04em 0 #e79c8f, 0 .08em 0 #d98a80, 0 .14em .2em #7a4a5a80; } .end.big p { font-size: var(--fs); line-height: 1.3; } .end p span { display: inline-block; animation: pop .55s cubic-bezier(.3, 1.7, .5, 1) both; }
+.end small { display: inline-block; margin: 0 0 .5em; padding: .05em 1.1em; border-radius: 1.4em; background: #fff9efdd; font-size: max(13px, calc(var(--fs) * .3)); } .end .tail { margin: .9em 0 0; animation: rise 1.2s both; }
+@keyframes pop { from { opacity: 0; transform: translateY(.35em) scale(.5); } } @keyframes rise { from { opacity: 0; } }
+[data-gaze="end"] .hud, [data-gaze="end"] .toast { opacity: 0 !important; } [data-gaze="end"] .tools button { pointer-events: none !important; }
 [data-gaze][data-mode="play"] .gaze { opacity: 1; visibility: visible; } [data-gaze] .gaze button { pointer-events: auto; } [data-gaze] .tip { opacity: 0 !important; } [data-gaze] .toast { bottom: auto; top: 7%; } [data-gaze] #c { cursor: grab; }
 .calm .hud, .calm .gaze, .busy .gaze { opacity: 0 !important; } .calm .tools button, .calm .gaze button, .busy .gaze button { pointer-events: none !important; } .calm #c { cursor: none !important; } [data-mode="rest"] .prompt { opacity: 0 !important; pointer-events: none; }
 #err { position: absolute; inset: 0; display: grid; place-content: center; padding: 24px; background: #fbeee2; text-align: center; }
@@ -48,4 +55,4 @@ kbd { display: inline-block; min-width: 1.55em; padding: 0 .4em; border-radius: 
 @media (max-width: 1320px) { .gaze { bottom: 68px; } }
 @media (max-width: 720px) { body { font-size: 15px; } .how > div { grid-template-columns: auto auto; } .tip { top: 66px; max-width: 88vw; } .tools { flex-wrap: wrap; gap: 6px; right: 12px; } .gaze { bottom: 108px; } .talk { padding: 1.2em 1.2em 1em; } .talk p { font-size: 1.12em; } .title { padding-bottom: 28px; } }
 @media (max-height: 480px) { .title h1 { font-size: 3rem; } .how { display: none; } .card { padding: 1.1em 1.4em 1em; } }
-@media (prefers-reduced-motion: reduce) { .talk em { animation: none !important; } }
+@media (prefers-reduced-motion: reduce) { .talk em, .end p span { animation: none !important; } }

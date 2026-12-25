@@ -10,14 +10,15 @@ import { stats } from './clay/sdf.js';
 import { Cat, Folk, Flutter } from './actors/folk.js';
 import { SkyLife } from './actors/skylife.js';
 import { Tune } from './tune.js';
+import { Ending, seat, letter } from './ending.js';
 import { buildIsland, solids } from './world/scene.js';
 import { footY, blocked, height, inland, deckAt, SPA, POND, SPOT, SEEDS, HOMES } from './world/land.js';
-import { FLOWERS, FOLK, SAY, SKY } from './words.js';
+import { FLOWERS, FOLK, SAY, SKY, END } from './words.js';
 import { clamp, damp, dampAngle, lerp, smooth, wrapAngle, rng } from './util.js';
 
 const Q = new URLSearchParams(location.search), manual = Q.get('manual') === '1', debug = Q.get('debug') === '1';
 const KEY = 'hanashi-no-tane:save';
-const fresh = () => ({ seeds: {}, met: {}, turn: {}, acorn: 0, pats: 0, soak: 0, light: 0, done: 0, vol: { bgm: 0.5, se: 0.7 }, muted: false, time: 'auto', tod: 0.12, quality: 1, pos: null, seen: {} });
+const fresh = () => ({ seeds: {}, met: {}, turn: {}, acorn: 0, pats: 0, soak: 0, light: 0, done: 0, vol: { bgm: 0.5, se: 0.7 }, muted: false, time: 'auto', tod: 0.12, quality: 1, pos: null, seen: {}, end: 0 });
 let save = fresh(); try { save = { ...save, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch { /* 保存できない環境でも遊べる */ }
 const store = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch { /* 同上 */ } };
 const idx = Object.fromEntries(FLOWERS.map((f, i) => [f.id, i]));
@@ -30,7 +31,7 @@ const post = new Post(renderer, [0, 2, 4][quality]), sky = new Sky(scene, [1024,
 
 const ui = new UI(document.getElementById('ui'), onUI), cam = { yaw: 0.25, pitch: 0.5, dist: 17, want: 17, look: new THREE.Vector3(0, 1.6, 0), focus: null, mode: 'title', t: 0, view: null, k: 0, vx: 0, vy: 0, zoom: 1 };
 const g = { mode: 'load', time: 0, still: 0, tickT: 0, dir: 0, speed: 0, goal: null, act: null, seq: null, pos: new THREE.Vector3(-3.4, 0, 4.7), y: 0, stepD: 0, plantQ: [], fx: [], gaze: null, calm: 0, dip: 0 }, tune = new Tune();
-let island, cat, folk, life, garden, flutter, puffs, sparks, flies, nav, things = [], ground = null;
+let island, cat, folk, life, end, garden, flutter, puffs, sparks, flies, nav, things = [], ground = null;
 const found = () => FLOWERS.filter((f) => save.seeds[f.id]).length, planted = () => FLOWERS.filter((f) => save.seeds[f.id] === 2).length;
 
 // ---- 粒(湯気・きらきら・ほたる)
@@ -77,7 +78,7 @@ function plantNext() {
 }
 function finale() {
   save.done = 1; store(); g.seq = 'finale'; audio.play('party'); cam.focus = { pos: new THREE.Vector3(0, 2.2, 0.6), h: 0, dist: 19, pitch: 0.3, slow: 1, open: 1 }; ui.toast(SAY.done, 6500); cat.cheer = 6; for (const k in folk) folk[k].joy = 6;
-  for (let i = 0; i < 26; i++) after(i * 0.23, () => { const a = Math.random() * 6.28, q = 1 + Math.random() * 3; twinkle(Math.cos(a) * q, 1.5 + Math.random() * 3.5, Math.sin(a) * q, 12, 1.8); }); after(6.6, () => { cam.focus = null; g.seq = null; });
+  for (let i = 0; i < 26; i++) after(i * 0.23, () => { const a = Math.random() * 6.28, q = 1 + Math.random() * 3; twinkle(Math.cos(a) * q, 1.5 + Math.random() * 3.5, Math.sin(a) * q, 12, 1.8); }); after(6.6, () => { cam.focus = null; g.seq = null; ui.toast(SAY.after, 6500); });
 }
 const after = (d, f) => g.fx.push({ t: -d, max: 0, run() {}, end: f });
 const isNew = (id) => !save.seeds[id];
@@ -102,24 +103,35 @@ function sitBench() { g.goal = null; const [x, z] = island.bench; g.back = new T
 // みはらしの丘で、空か沖をながめる。動くか「おきあがる」まで、ずっと続く
 function gaze(k) {
   const P = island.lookout[k], first = !g.gaze; g.goal = null; g.gaze = k; g.calm = 0; g.back = new THREE.Vector3(P.back[0], 0, P.back[1]); g.pos.set(P.x, 0, P.z); g.dir = P.dir; g.seat = P.seat; cat.mode = k === 'sky' ? 'lie' : 'sit';
-  cam.focus = null; cam.view = P.view; cam.vx = cam.vy = 0; cam.zoom = 1; life.look(k, P.view, innerWidth / innerHeight); ui.gaze(k); if (first) audio.play('soft'); ui.toast(SAY[k]);
+  cam.focus = null; cam.view = P.view; cam.vx = cam.vy = 0; cam.zoom = 1; life.look(k, P.view, innerWidth / innerHeight); ui.gaze(k, k === 'sky' && planted() === 15); if (first) audio.play('soft'); ui.toast(SAY[k]);
 }
-// もう片方へ。いちど白くして、そのあいだに移る
-function swap() { if (!g.gaze || g.dip) return; const k = g.gaze === 'sky' ? 'far' : 'sky'; audio.play('soft'); g.dip = 1; g.fx.push({ t: 0, max: 0.45, run: (t) => { g.dip = 1 - smooth(0, 0.45, t) || 1e-3; }, end: () => { if (g.gaze) { gaze(k); cam.k = 1; cat.sit = k === 'sky' ? 0 : 1; cat.lie = 1 - cat.sit; g.y = footY(g.pos.x, g.pos.z) + g.seat; cat.root.rotation.y = g.dir; } g.fx.push({ t: 0, max: 0.8, run: (t) => { g.dip = smooth(0, 0.8, t) || 1e-3; }, end: () => { g.dip = 0; } }); } }); }
+// いちど白くして、そのあいだに場面をかえる
+function veil(change) { g.dip = 1; g.fx.push({ t: 0, max: 0.45, run: (t) => { g.dip = 1 - smooth(0, 0.45, t) || 1e-3; }, end: () => { change(); g.fx.push({ t: 0, max: 0.8, run: (t) => { g.dip = smooth(0, 0.8, t) || 1e-3; }, end: () => { g.dip = 0; } }); } }); }
+// もう片方へ
+function swap() { if (!g.gaze || g.seq || g.dip) return; const k = g.gaze === 'sky' ? 'far' : 'sky'; audio.play('soft'); veil(() => { if (g.gaze) { gaze(k); cam.k = 1; cat.sit = k === 'sky' ? 0 : 1; cat.lie = 1 - cat.sit; g.y = footY(g.pos.x, g.pos.z) + g.seat; cat.root.rotation.y = g.dir; } }); }
+// 花がぜんぶ咲いたあと、空をながめているときだけ、えらんで見られるエンディング。何度でも見られる
+const canEnd = () => g.mode === 'play' && g.gaze === 'sky' && !g.seq && !g.dip && !ui.busy && planted() === 15;
+function ending() { if (!canEnd()) return; const P = island.lookout.sky; g.seq = 'ending'; g.calm = 9; ui.gaze('end'); audio.play('soft'); veil(() => {
+  for (const k in folk) { const f = folk[k], p = f.root.position, [x, z, ry] = seat(k, P.at, P.view.az, camera.aspect); f.was = [p.x, p.y, p.z, f.home]; p.set(x, footY(x, z), z); f.home = ry; f.root.rotation.y = ry; f.near = 0; f.watch = true; }
+  cam.k = 1; cam.vx = cam.vy = 0; cam.zoom = 1; g.calm = 9; life.wait = 1e9; end.start(P.view); audio.ending(); }); }
+function quit() { if (g.seq !== 'ending' || g.dip) return; ui.credit(null); audio.scene = 'play'; audio.play('soft'); veil(() => { end.stop(); for (const k in folk) { const f = folk[k], [x, y, z, h] = f.was; f.root.position.set(x, y, z); f.home = f.root.rotation.y = h; f.watch = false; f.joy = 0; } life.wait = 3; g.seq = null; g.calm = 0; ui.gaze('sky', true); }); }
+function onEnd(k, v) {
+  if (k === 'say') { ui.credit(v && END[v], v === 'thanks'); if (v === 'thanks') { save.end = 1; store(); for (const f in folk) folk[f].joy = 3.4; } } else if (k === 'send') { if (!life.o[v[0]].on) life.send(v[0], 1).up = v[1]; } else if (k === 'spark') { twinkle(v.x, v.y, v.z, 7, 0.9); } else if (k === 'over') quit();
+}
 // 夜だけ、ときどき流れ星
 function meteor() { const { eye, az } = cam.view, a = az + (Math.random() - 0.5) * 1.1, e = (g.gaze === 'sky' ? 0.5 : 0.26) + Math.random() * 0.14, s = Math.random() < 0.5 ? -1 : 1; g.fx.push({ t: 0, max: 0.9, run: (t) => { for (let i = 0; i < 4; i++) { const k = t - i * 0.0042, A = a + k * 0.34 * s, E = e - k * 0.2; sparks.add(eye.x + Math.sin(A) * Math.cos(E) * 80, eye.y + Math.sin(E) * 80, eye.z + Math.cos(A) * Math.cos(E) * 80, GLIT[2], 0.85 * smooth(0, 0.3, t), 0.6, [0, 0, 0]); } } }); }
 function stand() { if (cat.mode === 'stand') return; if (g.gaze) { g.gaze = null; cam.view = null; life.leave(); ui.gaze(null); cam.yaw = cam.y = island.lookout.far.view.az + Math.PI; cam.look.set(g.pos.x, g.y + 1, g.pos.z); } if (cat.mode === 'soak') audio.play('splash'); cat.mode = 'stand'; g.seat = 0; if (g.back) { g.pos.copy(g.back); g.back = null; } cam.focus = null; }
 // いちばん近い、まだの種のほうへ、においの道を出す
 function smell() {
-  if (ui.busy || g.seq) return; stand(); const left = things.filter((t) => t.on() && !t.bed && !t.view && (t.mesh || (t.who ? isNew(t.who === 'capy' ? 'spa' : t.who) : true))), has = found() > planted(); audio.play('sniff'); cat.sniff = 0.9; if (found() === 15 && !has) return ui.toast(SAY.smell[2]);
-  const list = left.filter((t) => !(t.who === 'hog' && !save.acorn && save.met.hog) && !(t.label === 'すわる' && !isNew('star'))), T = has && found() - planted() >= 3 ? things.find((t) => t.bed) : list.sort((a, b) => Math.hypot(a.x - g.pos.x, a.z - g.pos.z) - Math.hypot(b.x - g.pos.x, b.z - g.pos.z))[0] || things.find((t) => t.bed);
-  ui.toast(SAY.smell[T.bed ? 1 : 0]); const dx = T.x - g.pos.x, dz = T.z - g.pos.z, L = Math.hypot(dx, dz), n = Math.min(26, Math.ceil(L / 0.7)), x0 = g.pos.x, z0 = g.pos.z;
+  if (ui.busy || g.seq) return; stand(); const left = things.filter((t) => t.on() && !t.bed && !t.view && (t.mesh || (t.who ? isNew(t.who === 'capy' ? 'spa' : t.who) : true))), has = found() > planted(); audio.play('sniff'); cat.sniff = 0.9; const all = found() === 15 && !has; if (all && save.end) return ui.toast(SAY.smell[2]);
+  const list = left.filter((t) => !(t.who === 'hog' && !save.acorn && save.met.hog) && !(t.label === 'すわる' && !isNew('star'))), T = all ? things.find((t) => t.view) : has && found() - planted() >= 3 ? things.find((t) => t.bed) : list.sort((a, b) => Math.hypot(a.x - g.pos.x, a.z - g.pos.z) - Math.hypot(b.x - g.pos.x, b.z - g.pos.z))[0] || things.find((t) => t.bed);
+  ui.toast(all ? SAY.petal : SAY.smell[T.bed ? 1 : 0]); const dx = T.x - g.pos.x, dz = T.z - g.pos.z, L = Math.hypot(dx, dz), n = Math.min(26, Math.ceil(L / 0.7)), x0 = g.pos.x, z0 = g.pos.z;
   for (let i = 1; i <= n; i++) after(0.25 + i * 0.07, () => { const d = Math.min(L, i * 0.7), x = x0 + (dx / L) * d - (dz / L) * Math.sin(i * 0.6) * 0.35, z = z0 + (dz / L) * d + (dx / L) * Math.sin(i * 0.6) * 0.35, y = Math.max(0.1, footY(x, z)) + 0.75; for (let q = 0; q < 2; q++) sparks.add(x, y + Math.random() * 0.2, z, GLIT[(i + q) % 4], 0.34, 2.2, [0, 0.12, 0]); });
 }
 
 // ---- 画面の文字からの合図
 function onUI(k, a, b) {
-  if (k === 'start') { if (g.mode !== 'title') return; audio.start(); audio.scene = 'play'; audio.play('open'); g.mode = 'play'; cam.mode = 'play'; ui.mode('play'); hint(); } else if (k === 'act') act(); else if (k === 'smell') smell(); else if (k === 'note' || k === 'menu') { if (!g.seq && !ui.busy) { g.goal = null; ui.open(k, save.seeds); } } else if (k === 'rest') rest(); else if (k === 'swap') act(); else if (k === 'up') { if (g.gaze) stand(); } else if (k === 'vol') { save.vol[a] = audio.vol[a] = b; audio.muted = save.muted = false; audio.set(); store(); }
+  if (k === 'start') { if (g.mode !== 'title') return; audio.start(); audio.scene = 'play'; audio.play('open'); g.mode = 'play'; cam.mode = 'play'; ui.mode('play'); hint(); } else if (k === 'act') act(); else if (k === 'smell') smell(); else if (k === 'note' || k === 'menu') { if (!g.seq && !ui.busy) { g.goal = null; ui.open(k, save.seeds); } } else if (k === 'rest') rest(); else if (k === 'swap') act(); else if (k === 'up') { if (g.gaze && !g.seq) stand(); } else if (k === 'ending') ending(); else if (k === 'quit') quit(); else if (k === 'vol') { save.vol[a] = audio.vol[a] = b; audio.muted = save.muted = false; audio.set(); store(); }
   else if (k === 'time') { save.time = a; if (a !== 'auto') g.todGoal = +a; store(); ui.sync(save); } else if (k === 'quality') { if (+a !== save.quality) { save.quality = +a; keepPos(); location.reload(); } } else if (k === 'wipe') { save = { ...fresh(), vol: save.vol, quality: save.quality, muted: save.muted, time: save.time }; store(); location.reload(); } else if (k === 'blip') audio.play('talk', a.pitch); else if (k === 'line') { if (a.k) folk[a.k].talk = 1.1; } else if (k === 'open') audio.play('open'); else if (k === 'close') audio.play('close');
 }
 const keepPos = () => { if (cat.mode === 'stand') save.pos = [g.pos.x, g.pos.z]; else if (g.gaze) save.pos = [g.back.x, g.back.z]; save.tod = sky.t % 1; store(); };
@@ -136,8 +148,8 @@ const awake = () => { g.still = 0; g.calm = 0; if (g.mode === 'rest') { rest(fal
 addEventListener('keydown', (e) => {
   if (e.ctrlKey || e.altKey || e.metaKey || g.mode === 'load') return; if (DIR[e.code] || ['Space', 'Enter'].includes(e.code)) { if (e.target.tagName !== 'BUTTON' && e.target.tagName !== 'INPUT') e.preventDefault(); }
   if (e.target.tagName === 'INPUT' && e.code !== 'Escape') return; if (e.repeat) return; if (e.code === 'KeyH') { document.body.classList.toggle('nohud'); return; } if (e.code === 'KeyM') { save.muted = audio.muted = !audio.muted; audio.set(); store(); return; }
-  if (awake()) return; keys.add(e.code); const c = e.code;
-  if (c === 'KeyE' || (c === 'Enter' && e.target.tagName !== 'BUTTON')) act(); else if (c === 'Space' && e.target.tagName !== 'BUTTON') { if (g.mode === 'title' || ui.busy) act(); else if (!g.seq) { stand(); if (cat.hop()) audio.play('hop'); } } else if (c === 'Escape') { if (ui.panel) ui.close(); else if (ui.card.classList.contains('on')) ui.shut(); else onUI('menu'); } else if (g.mode === 'play') { if (c === 'KeyC') smell(); else if (c === 'KeyF') rest(); else if (c === 'KeyN') { if (ui.panel) ui.close(); else onUI('note'); } else if (c === 'KeyT') { const L = [0.12, 0.3, 0.5, 0.78], n = L.find((x) => x > (sky.t % 1) + 0.02) ?? L[0]; onUI('time', String(n)); } }
+  if (awake()) return; keys.add(e.code); const c = e.code; if (g.seq === 'ending' && c !== 'KeyT') { if (c === 'Space' || c === 'Escape') quit(); return; }
+  if (c === 'KeyE' || (c === 'Enter' && e.target.tagName !== 'BUTTON')) act(); else if (c === 'Space' && e.target.tagName !== 'BUTTON') { if (g.mode === 'title' || ui.busy) act(); else if (!g.seq) { stand(); if (cat.hop()) audio.play('hop'); } } else if (c === 'Escape') { if (ui.panel) ui.close(); else if (ui.card.classList.contains('on')) ui.shut(); else onUI('menu'); } else if (g.mode === 'play') { if (c === 'KeyC') smell(); else if (c === 'KeyG') ending(); else if (c === 'KeyF') rest(); else if (c === 'KeyN') { if (ui.panel) ui.close(); else onUI('note'); } else if (c === 'KeyT') { const L = [0.12, 0.3, 0.5, 0.78], n = L.find((x) => x > (sky.t % 1) + 0.02) ?? L[0]; onUI('time', String(n)); } }
 });
 // 音は、人が画面にふれるまでブラウザに止められていることがある。最初にふれたときに鳴らす(スマートフォンは、指を離したときに許される)
 for (const k of ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown']) addEventListener(k, () => { if (g.ready) audio.start(); }, true);
@@ -155,7 +167,7 @@ function pick(px, py) { ray.setFromCamera(V2.set((px / innerWidth) * 2 - 1, 1 - 
 function aim(px, py, first) { const p = pick(px, py); if (!p) return; stand(); g.stuck = 0; let T = null; if (first) { let best = 1.5; for (const t of things) if (t.on() && !t.bed) { W.set(t.x, t.y + Math.min(t.h, 1) * 0.6, t.z).project(camera); const d = Math.min(Math.hypot(t.x - p.x, t.z - p.z), Math.hypot((W.x * 0.5 + 0.5) * innerWidth - px, (0.5 - W.y * 0.5) * innerHeight - py) / 46); if (d < best) { best = d; T = t; } } } const gx = T ? T.x : p.x, gz = T ? T.z : p.z; g.goal = { x: gx, z: gz, t: T, path: nav.path(g.pos.x, g.pos.z, gx, gz) }; if (first) { ground = { x: g.goal.x, z: g.goal.z, t: 0 }; audio.play('tick'); } }
 
 // ---- 1 こま進める
-let padHeld = {}; function pad() { const p = navigator.getGamepads?.()[0], o = { x: 0, z: 0, b: {} }; for (const q of navigator.getGamepads?.() || []) if (q?.connected) { const d = (v) => (Math.abs(v || 0) < 0.18 ? 0 : v); o.x = d(q.axes[0]); o.z = d(q.axes[1]); if (g.gaze && (d(q.axes[2]) || d(q.axes[3]))) turn(-d(q.axes[2]) * 0.014, -d(q.axes[3]) * 0.014); if (d(q.axes[2])) cam.yaw -= q.axes[2] * 0.035; if (d(q.axes[3])) cam.pitch = clamp(cam.pitch + q.axes[3] * 0.02, 0.16, 1.15); if (q.buttons[14]?.pressed) o.x = -1; if (q.buttons[15]?.pressed) o.x = 1; if (q.buttons[12]?.pressed) o.z = -1; if (q.buttons[13]?.pressed) o.z = 1; const hit = (i) => { const n = q.buttons[i]?.pressed, r = n && !padHeld[i]; padHeld[i] = n; return r; }; const [A, B, X, Y, st] = [hit(0), hit(1), hit(2), hit(3), hit(9)]; if ((A || B || X || Y || st || o.x || o.z) && awake()) break; if (A) act(); if (B) { if (ui.panel) ui.close(); else if (!ui.busy && g.mode === 'play' && !g.seq) { stand(); if (cat.hop()) audio.play('hop'); } } if (X) smell(); if (Y) onUI('note'); if (st) { if (ui.panel) ui.close(); else onUI('menu'); } break; } void p; return o; }
+let padHeld = {}; function pad() { const p = navigator.getGamepads?.()[0], o = { x: 0, z: 0, b: {} }; for (const q of navigator.getGamepads?.() || []) if (q?.connected) { const d = (v) => (Math.abs(v || 0) < 0.18 ? 0 : v); o.x = d(q.axes[0]); o.z = d(q.axes[1]); if (g.gaze && (d(q.axes[2]) || d(q.axes[3]))) turn(-d(q.axes[2]) * 0.014, -d(q.axes[3]) * 0.014); if (d(q.axes[2])) cam.yaw -= q.axes[2] * 0.035; if (d(q.axes[3])) cam.pitch = clamp(cam.pitch + q.axes[3] * 0.02, 0.16, 1.15); if (q.buttons[14]?.pressed) o.x = -1; if (q.buttons[15]?.pressed) o.x = 1; if (q.buttons[12]?.pressed) o.z = -1; if (q.buttons[13]?.pressed) o.z = 1; const hit = (i) => { const n = q.buttons[i]?.pressed, r = n && !padHeld[i]; padHeld[i] = n; return r; }; const [A, B, X, Y, st] = [hit(0), hit(1), hit(2), hit(3), hit(9)]; if ((A || B || X || Y || st || o.x || o.z) && awake()) break; if (g.seq === 'ending') { if (B || st) quit(); o.x = o.z = 0; break; } if (A) act(); if (B) { if (ui.panel) ui.close(); else if (!ui.busy && g.mode === 'play' && !g.seq) { stand(); if (cat.hop()) audio.play('hop'); } } if (X) { if (canEnd()) ending(); else smell(); } if (Y) onUI('note'); if (st) { if (ui.panel) ui.close(); else onUI('menu'); } break; } void p; return o; }
 function walk(dt, P) {
   let mx = P.x, mz = P.z; for (const k of keys) if (DIR[k]) { mx += DIR[k][0]; mz += DIR[k][1]; } const free = g.mode === 'play' && !ui.busy && !g.seq; let want = 0;
   if (free && hold && g.time - hold.t > 0.22 && Math.floor(g.time * 12) !== Math.floor((g.time - dt) * 12)) aim(hold.x, hold.y, false);
@@ -183,7 +195,7 @@ function advance(dt) {
   const soakY = SPA.y - 0.42 + Math.sin(g.time * 0.9) * 0.02, fy = footY(g.pos.x, g.pos.z), ty = cat.mode === 'soak' ? soakY : fy + (g.seat || 0); g.y = damp(g.y, ty, 16, dt); cat.root.position.set(g.pos.x, g.y, g.pos.z); cat.root.rotation.y = dampAngle(cat.root.rotation.y, g.dir, 14, dt); cat.shut = (g.mode === 'rest' && cam.t > 14) || (cat.mode === 'soak' && Math.sin(g.time * 0.35) > 0.2); const before = cat.air; cat.update(dt, g.speed, tick); if (before > 0 && cat.air === 0) audio.play('land');
   const L0 = sky.lamp; for (const k in folk) folk[k].update(dt, tick, g.pos); garden.update(dt, g.time); flutter.update(dt, footY, sky.star || 0); for (const s of island.spin) s.rotation.z -= dt * 0.55; for (const c of island.clouds) c.rotation.y += dt * 0.0022;
   if (tick) island.flags.forEach((f, i) => { const t = g.time + i * 0.7; f.rotation.set(-0.16 + Math.sin(t * 1.3) * 0.1, 1.35 + Math.sin(t * 0.55) * 0.3 + Math.sin(t * 2.1) * 0.12, Math.sin(t * 1.7) * 0.12); });
-  life.update(dt, tick, g.time, L0, (k) => { audio.play({ whale: 'whale', birds: 'chirp' }[k] || 'float'); if (!save.seen[k]) { save.seen[k] = 1; store(); ui.toast(SKY[k], 4600); } }, (p) => puffs.add(p.x, p.y, p.z, C('#ffffff', 0.95), 0.9, 3.4, [0.1, 0.55, 0.1], 0, 1.6)); g.calm += dt; if (g.gaze && sky.star > 0.7 && Math.random() < dt / 13) meteor();
+  life.update(dt, tick, g.time, L0, (k) => { audio.play({ whale: 'whale', birds: 'chirp' }[k] || 'float'); if (!save.seen[k] && g.seq !== 'ending') { save.seen[k] = 1; store(); ui.toast(SKY[k], 4600); } }, (p) => puffs.add(p.x, p.y, p.z, C('#ffffff', 0.95), 0.9, 3.4, [0.1, 0.55, 0.1], 0, 1.6)); end.update(dt, g.time, camera, L0); g.calm += dt; if (g.gaze && sky.star > 0.7 && Math.random() < dt / 13) meteor();
   // 時間
   if (g.todGoal != null) { let d = ((g.todGoal - sky.t) % 1 + 1) % 1; if (d < 0.004) { sky.t = g.todGoal; g.todGoal = null; } else sky.t += Math.min(d, dt * 0.11); } else if (save.time === 'auto' && g.mode !== 'title') sky.t += dt / 780;
   const L = sky.lamp; island.beaconMat.userData.glow.value = damp(island.beaconMat.userData.glow.value, save.light ? 2.6 : 0.05, 3, dt);
@@ -210,18 +222,18 @@ function draw() {
   const a = g.act; if (a && !ui.busy) { W.set(a.bed ? g.pos.x : a.x, (a.bed ? g.y + 1.75 : a.y + a.h) + 0.25, a.bed ? g.pos.z : a.z).project(camera); ui.ask(a.label, clamp((W.x * 0.5 + 0.5) * innerWidth, 90, innerWidth - 90), clamp((0.5 - W.y * 0.5) * innerHeight, 90, innerHeight - 60)); } else ui.ask(null);
   renderer.info.reset(); post.pre.uniforms.power.value = cam.power; if (g.ready) post.out.uniforms.fade.value = g.dip || 1; post.render(scene, camera, cam.sharp, sky.exposure);
 }
-const resize = () => { const pr = Math.min(devicePixelRatio || 1, [1, 1.25, 1.6][quality]) * tune.scale, w = Math.max(2, Math.round(innerWidth * pr)), h = Math.max(2, Math.round(innerHeight * pr)); renderer.setPixelRatio(1); renderer.setSize(w, h, false); post.size(w, h); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); for (const b of [puffs, sparks, flies]) if (b) b.m.uniforms.h.value = h; };
+const resize = () => { const pr = Math.min(devicePixelRatio || 1, [1, 1.25, 1.6][quality]) * tune.scale, w = Math.max(2, Math.round(innerWidth * pr)), h = Math.max(2, Math.round(innerHeight * pr)); renderer.setPixelRatio(1); renderer.setSize(w, h, false); post.size(w, h); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); document.body.style.setProperty('--fs', `${(letter(camera.aspect) * innerHeight).toFixed(1)}px`); for (const b of [puffs, sparks, flies]) if (b) b.m.uniforms.h.value = h; };
 addEventListener('resize', resize);
 
 async function boot() {
   await new Promise((r) => setTimeout(r, 30)); island = await buildIsland(scene, quality, (p) => ui.progress(p * 0.86)); solids.push([SPA.x, SPA.z, SPA.r - 0.15]); garden = new Garden(scene); cat = new Cat(scene); await new Promise((r) => setTimeout(r, 0)); ui.progress(0.93);
   const F = (k, y, s = 1) => { const [x, z, ry] = HOMES[k]; y ??= height(x, z); const f = new Folk(scene, k, x, y, z, ry, s); if (k !== 'capy') solids.push([x, z, 0.45]); return f; };
   folk = { mole: F('mole'), owl: F('owl', null, 1.05), sheep: F('sheep', null, 1.15), frog: F('frog', POND.y + 0.08), capy: F('capy', SPA.y - 0.42, 1.1), hog: F('hog') };
-  flutter = new Flutter(scene, ['#fbe08d', '#f5b3bf', '#a9d2ee', '#c9b8ea', '#fffaf0']); flutter.set([[0, 3], [-3, -2], [18, -15], [-14, 14], [7, 24]]); puffs = new Bits(220, false); sparks = new Bits(420, true); flies = new Bits(60, true); life = new SkyLife(scene);
+  flutter = new Flutter(scene, ['#fbe08d', '#f5b3bf', '#a9d2ee', '#c9b8ea', '#fffaf0']); flutter.set([[0, 3], [-3, -2], [18, -15], [-14, 14], [7, 24]]); puffs = new Bits(220, false); sparks = new Bits(420, true); flies = new Bits(60, true); life = new SkyLife(scene); end = new Ending(scene, onEnd);
   nav = new Nav(blocked, solids); makeThings(); FLOWERS.forEach((f, i) => { if (save.seeds[f.id] === 2) garden.put(i, true); }); garden.grow = garden.count / 15; ui.count(found(), planted()); ui.sync(save); if (save.pos && !blocked(...save.pos)) g.pos.set(save.pos[0], 0, save.pos[1]); g.y = footY(g.pos.x, g.pos.z);
   resize(); cam.t = 0; cam.look.set(-1.6, 2.2, -0.6); cam.dist = 23; cam.yaw = cam.y = 0.42; cam.p = 0.3; g.dir = 0.4; cat.root.rotation.y = 0.4; ui.progress(1); g.mode = 'title'; for (let i = 0; i < 30; i++) advance(1 / 30);
   // 空の生きものを、読みこみ画面のうちに一度だけ描いておく(はじめて現れたときに引っかからないように)
-  for (const k in life.o) { life.o[k].g.visible = true; life.o[k].g.position.copy(cam.look); } draw(); for (const k in life.o) life.hide(life.o[k]); renderer.info.reset(); ui.mode('title'); post.out.uniforms.fade.value = 1; g.ready = true; audio.start(); // タイトルの曲。止められたら、最初にふれたときに鳴りだす
+  for (const k in life.o) { life.o[k].g.visible = true; life.o[k].g.position.copy(cam.look); } end.petals.visible = true; draw(); end.petals.visible = false; for (const k in life.o) life.hide(life.o[k]); renderer.info.reset(); ui.mode('title'); post.out.uniforms.fade.value = 1; g.ready = true; audio.start(); // タイトルの曲。止められたら、最初にふれたときに鳴りだす
 }
 let last = 0; function frame(t) {
   requestAnimationFrame(frame); if (!g.ready) return; const raw = (t - last) / 1000 || 0, dt = Math.min(0.05, raw); last = t; if (dt <= 0) return; advance(dt); draw();
@@ -230,5 +242,5 @@ let last = 0; function frame(t) {
   if (debug) { let e = document.getElementById('dbg'); if (!e) { e = document.createElement('pre'); e.id = 'dbg'; e.style.cssText = 'position:fixed;right:8px;top:8px;margin:0;padding:6px 10px;background:#0008;color:#fff;font:12px/1.5 monospace;z-index:9'; document.body.append(e); } e.textContent = `${(g.fps || 0).toFixed(0)} fps  x${tune.scale.toFixed(2)}\n${renderer.info.render.calls} draws ${(renderer.info.render.triangles / 1000).toFixed(0)}k tris\n${g.pos.x.toFixed(1)}, ${g.pos.z.toFixed(1)}  t ${(sky.t % 1).toFixed(2)}`; }
 }
 // 検査用の口
-window.__tane = { g, audio, post, scene, camera, cam, get nav() { return nav; }, ui, things, stats, sky, renderer, get cat() { return cat; }, get folk() { return folk; }, get save() { return save; }, get garden() { return garden; }, step(n = 1, dt = 1 / 60) { for (let i = 0; i < n; i++) advance(dt); }, draw, act, smell, rest, gaze, swap, stand, meteor, tune, island: () => island, get life() { return life; }, resize, give, blocked, solids };
+window.__tane = { g, audio, post, scene, camera, cam, get nav() { return nav; }, ui, things, stats, sky, renderer, get cat() { return cat; }, get folk() { return folk; }, get save() { return save; }, get garden() { return garden; }, step(n = 1, dt = 1 / 60) { for (let i = 0; i < n; i++) advance(dt); }, draw, act, smell, rest, gaze, swap, stand, meteor, ending, quit, tune, get end() { return end; }, island: () => island, get life() { return life; }, resize, give, blocked, solids };
 boot().catch((e) => { console.error(e); ui.load.querySelector('span').textContent = 'うまくこねられませんでした。読みこみ直してみてください。'; }); if (!manual) requestAnimationFrame(frame);

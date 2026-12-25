@@ -35,14 +35,23 @@ export class Audio {
   tone(f, t, len, v, { type = 'sine', to, out, bend, attack = 0.004, wet } = {}) { const c = this.ctx, o = c.createOscillator(), g = c.createGain(); o.type = type; o.frequency.setValueAtTime(f, t); if (bend) o.frequency.exponentialRampToValueAtTime(bend, t + len * 0.8); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(v, t + attack); g.gain.exponentialRampToValueAtTime(0.0001, t + len); o.connect(g); g.connect(out || to || this.se); if (wet) g.connect(wet); o.start(t); o.stop(t + len + 0.03); }
   // 親指ピアノのような音
   pluck(n, t, v) { const f = HZ(n), o = { out: this.bgm, wet: this.rev }; this.tone(f, t, 1.5, v, o); this.tone(f * 2, t, 0.7, v * 0.28, o); this.tone(f * 5.4, t, 0.09, v * 0.2, o); }
+  // エンディングの曲。タイトルの曲を、はじめの小節から 1 回だけ、だんだん音を重ねて弾く
+  ending() { this.scene = 'end'; this.cue = true; }
   music() {
     const c = this.ctx, S = 60 / 76 / 2;
     while (this.next < c.currentTime + 0.5) {
+      if (this.cue) { this.cue = false; this.beat = 0; }
       const k = this.beat % 64, bar = CHORDS[Math.floor(k / 8)], s = k % 8, r = this.r, t = this.next + (s % 2 ? S * 0.12 : 0), q = this.night;
       if (s === 0) { this.tune = this.scene; /* 曲が替わるのは小節の頭。和音は続いているので、切れ目なくつながる */ this.pluck(bar[0] - 12, t, 0.2); for (const n of bar.slice(1)) this.tone(HZ(n), t, S * 9, 0.022, { type: 'triangle', out: this.bgm, wet: this.rev, attack: S * 2 }); }
       if (this.tune === 'title') {
         const m = THEME[Math.floor(this.beat / 8) % THEME.length].find((x) => x[0] === s);
         if (m) { this.pluck(m[1], t, s ? 0.15 : 0.17); this.tone(HZ(m[1] + 12), t, 2.2, 0.02, { out: this.bgm, wet: this.rev }); } else if (s % 2) this.pluck(bar[1 + ((s >> 1) % 3)], t, 0.06);
+        this.next += S; this.beat++; continue;
+      }
+      if (this.tune === 'end') {
+        const n = Math.floor(this.beat / 8), m = n < 16 && THEME[n].find((x) => x[0] === s), o = { out: this.bgm, wet: this.rev };
+        if (m) { this.pluck(m[1], t, 0.15); this.tone(HZ(m[1] + 12), t, 2.6, n < 4 ? 0.03 : 0.02, o); if (n > 7) { const h = Math.max(...bar.flatMap((x) => [x, x + 12, x + 24]).filter((x) => x < m[1] - 2)); this.pluck(h, t, 0.07); this.tone(HZ(h), t, 1.8, 0.014, { ...o, type: 'triangle', attack: 0.05 }); } }
+        if (s % 2 && n > 3) this.pluck(bar[1 + ((s >> 1) % 3)], t, n > 11 ? 0.075 : 0.06); if (n > 15 && s === 4) this.pluck(bar[2], t, 0.05); if (n === 15 && s === 4) [72, 76, 79, 88].forEach((x, i) => this.tone(HZ(x), t + 0.1 + i * 0.16, 3.6, 0.03, o));
         this.next += S; this.beat++; continue;
       }
       if ([2, 5].includes(s) || (s === 7 && r() < 0.3)) this.pluck(bar[1 + Math.floor(r() * 3)], t, 0.085);

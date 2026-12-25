@@ -112,12 +112,12 @@ export class Folk extends Actor {
   constructor(scene, kind, x, y, z, ry, scale = 1) { super(scene); this.kind = kind; SPEC[kind](this); this.root.position.set(x, y, z); this.home = ry; this.root.rotation.y = ry; this.root.scale.setScalar(scale); this.talk = 0; this.joy = 0; this.near = 0; this.y0 = y; }
   update(dt, tick, cat) {
     this.t += dt; this.talk = Math.max(0, this.talk - dt); this.joy = Math.max(0, this.joy - dt);
-    const dx = cat.x - this.root.position.x, dz = cat.z - this.root.position.z, d = Math.hypot(dx, dz); this.near = damp(this.near, d < 4.2 ? 1 : 0, 4, dt);
+    const dx = cat.x - this.root.position.x, dz = cat.z - this.root.position.z, d = Math.hypot(dx, dz); this.near = damp(this.near, d < 4.2 && !this.watch ? 1 : 0, 4, dt); // watch: コネではなく、空を見あげている
     this.shut = !!this.doze && this.near < 0.5; this.winks(dt); if (!tick) return;
     const want = Math.atan2(dx, dz), off = Math.atan2(Math.sin(want - this.home), Math.cos(want - this.home)), t = this.t, T = this.talk > 0 ? 1 : 0, J = this.joy > 0 ? 1 : 0;
     const turn = this.kind === 'capy' ? 0 : off * this.near * 0.75; this.root.rotation.y = this.home + turn;
     const sq = 1 + Math.sin(t * 1.7) * 0.014 + (T ? Math.sin(t * 15) * 0.022 : 0) + (J ? Math.sin(t * 13) * 0.05 : 0); this.in.scale.set(1 / Math.sqrt(sq), sq, 1 / Math.sqrt(sq)); this.in.position.y = J ? Math.abs(Math.sin(t * 6.5)) * 0.22 : 0; if (this.kind === 'capy') this.in.position.y = Math.sin(t * 0.9) * 0.025;
-    this.head.rotation.set((T ? Math.sin(t * 15) * 0.06 : Math.sin(t * 0.8) * 0.03) + (this.shut ? 0.1 : 0), (off - turn) * this.near * 0.5 + Math.sin(t * 0.5) * 0.12 * (1 - this.near), Math.sin(t * 0.67) * 0.045 + (this.kind === 'owl' ? this.near * 0.16 : 0));
+    this.head.rotation.set((T ? Math.sin(t * 15) * 0.06 : Math.sin(t * 0.8) * 0.03) + (this.shut ? 0.1 : this.watch ? -0.24 : 0), (off - turn) * this.near * 0.5 + Math.sin(t * 0.5) * 0.12 * (1 - this.near), Math.sin(t * 0.67) * 0.045 + (this.kind === 'owl' ? this.near * 0.16 : 0));
     this.arms.forEach((a, i) => { const s = i ? 1 : -1; a.rotation.set(T ? -0.5 - Math.sin(t * 7 + i * 2) * 0.35 : Math.sin(t * 1.1 + i) * 0.06, 0, s * (0.16 + J * (1.9 + Math.sin(t * 13) * 0.2))); if (this.prop && i === 1) a.rotation.set(0.06, 0, 0.1 + J * 0.3); });
   }
 }
