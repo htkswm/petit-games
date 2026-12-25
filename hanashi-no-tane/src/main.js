@@ -119,7 +119,7 @@ function smell() {
 
 // ---- 画面の文字からの合図
 function onUI(k, a, b) {
-  if (k === 'start') { if (g.mode !== 'title') return; audio.start(); audio.play('open'); g.mode = 'play'; cam.mode = 'play'; ui.mode('play'); hint(); } else if (k === 'act') act(); else if (k === 'smell') smell(); else if (k === 'note' || k === 'menu') { if (!g.seq && !ui.busy) { g.goal = null; ui.open(k, save.seeds); } } else if (k === 'rest') rest(); else if (k === 'swap') act(); else if (k === 'up') { if (g.gaze) stand(); } else if (k === 'vol') { save.vol[a] = audio.vol[a] = b; audio.muted = save.muted = false; audio.set(); store(); }
+  if (k === 'start') { if (g.mode !== 'title') return; audio.start(); audio.scene = 'play'; audio.play('open'); g.mode = 'play'; cam.mode = 'play'; ui.mode('play'); hint(); } else if (k === 'act') act(); else if (k === 'smell') smell(); else if (k === 'note' || k === 'menu') { if (!g.seq && !ui.busy) { g.goal = null; ui.open(k, save.seeds); } } else if (k === 'rest') rest(); else if (k === 'swap') act(); else if (k === 'up') { if (g.gaze) stand(); } else if (k === 'vol') { save.vol[a] = audio.vol[a] = b; audio.muted = save.muted = false; audio.set(); store(); }
   else if (k === 'time') { save.time = a; if (a !== 'auto') g.todGoal = +a; store(); ui.sync(save); } else if (k === 'quality') { if (+a !== save.quality) { save.quality = +a; keepPos(); location.reload(); } } else if (k === 'wipe') { save = { ...fresh(), vol: save.vol, quality: save.quality, muted: save.muted, time: save.time }; store(); location.reload(); } else if (k === 'blip') audio.play('talk', a.pitch); else if (k === 'line') { if (a.k) folk[a.k].talk = 1.1; } else if (k === 'open') audio.play('open'); else if (k === 'close') audio.play('close');
 }
 const keepPos = () => { if (cat.mode === 'stand') save.pos = [g.pos.x, g.pos.z]; else if (g.gaze) save.pos = [g.back.x, g.back.z]; save.tod = sky.t % 1; store(); };
@@ -139,6 +139,8 @@ addEventListener('keydown', (e) => {
   if (awake()) return; keys.add(e.code); const c = e.code;
   if (c === 'KeyE' || (c === 'Enter' && e.target.tagName !== 'BUTTON')) act(); else if (c === 'Space' && e.target.tagName !== 'BUTTON') { if (g.mode === 'title' || ui.busy) act(); else if (!g.seq) { stand(); if (cat.hop()) audio.play('hop'); } } else if (c === 'Escape') { if (ui.panel) ui.close(); else if (ui.card.classList.contains('on')) ui.shut(); else onUI('menu'); } else if (g.mode === 'play') { if (c === 'KeyC') smell(); else if (c === 'KeyF') rest(); else if (c === 'KeyN') { if (ui.panel) ui.close(); else onUI('note'); } else if (c === 'KeyT') { const L = [0.12, 0.3, 0.5, 0.78], n = L.find((x) => x > (sky.t % 1) + 0.02) ?? L[0]; onUI('time', String(n)); } }
 });
+// 音は、人が画面にふれるまでブラウザに止められていることがある。最初にふれたときに鳴らす(スマートフォンは、指を離したときに許される)
+for (const k of ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown']) addEventListener(k, () => { if (g.ready) audio.start(); }, true);
 addEventListener('keyup', (e) => keys.delete(e.code)); addEventListener('blur', () => { keys.clear(); ptr.clear(); hold = null; });
 canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 canvas.addEventListener('pointerdown', (e) => { audio.ctx?.resume(); if (awake() || g.mode === 'load') return; try { canvas.setPointerCapture(e.pointerId); } catch { /* 合成した操作では取れない */ } ptr.set(e.pointerId, { x: e.clientX, y: e.clientY, b: e.button }); if (ptr.size === 2) { hold = null; g.goal = null; const [a, b] = [...ptr.values()]; pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }; return; } if (e.button === 0 && g.mode === 'play') { if (ui.busy) return act(); if (g.seq || g.gaze) return; hold = { id: e.pointerId, x: e.clientX, y: e.clientY, t: g.time }; aim(e.clientX, e.clientY, true); } });
@@ -190,7 +192,7 @@ function advance(dt) {
   for (const t of things) if (t.mesh) { const on = t.on(); t.mesh.visible = on; if (on) { t.mesh.position.y = t.y + 0.1 + Math.sin(g.time * 2 + t.x) * 0.08; t.mesh.rotation.y = g.time * 1.2; if (Math.random() < dt * 1.6) twinkle(t.x, t.mesh.position.y + 0.1, t.z, 1, 0.5); if (g.mode === 'play' && !ui.busy && !g.seq && cat.mode === 'stand' && Math.hypot(t.x - g.pos.x, t.z - g.pos.z) < t.auto) t.act(); } }
   // いま、できること
   g.act = null; if (g.mode === 'play' && !ui.busy && !g.seq && !g.gaze) { let best = 1e9; for (const t of things) { if (!t.on()) continue; const d = Math.hypot(t.x - g.pos.x, t.z - g.pos.z); if (d > t.r) continue; const s = d + (t.bed ? 6 : 0); if (s < best) { best = s; g.act = t; } } }
-  if (g.mode === 'play' && save.time === 'auto') audio.night = L; ui.update(dt); document.body.classList.toggle('busy', !!(ui.busy || g.seq === 'plant')); document.body.classList.toggle('calm', !!g.gaze && g.calm > 4 && !ui.busy); audio.update();
+  if (g.mode === 'play' && save.time === 'auto') audio.night = L; ui.sound(g.mode === 'title' && !!audio.ctx && !audio.on && !audio.muted && audio.vol.bgm > 0); ui.update(dt); document.body.classList.toggle('busy', !!(ui.busy || g.seq === 'plant')); document.body.classList.toggle('calm', !!g.gaze && g.calm > 4 && !ui.busy); audio.update();
   // カメラ
   cam.k = damp(cam.k, cam.view ? 1 : 0, 1.5, dt); if (!cam.view && cam.k < 0.002) cam.k = 0; if (cam.view) cam.last = cam.view; if (g.gaze && (keys.has('KeyQ') || keys.has('KeyR'))) turn(dt * 0.5 * (keys.has('KeyQ') ? 1 : -1), 0);
   cam.t += dt; const F = cam.focus, title = g.mode === 'title' || g.mode === 'load', idle = g.mode === 'rest'; if (idle) cam.yaw += dt * 0.045; else if (title) cam.yaw = 0.42 + Math.sin(g.time * 0.07) * 0.22; if (!idle && !title && !F && g.speed > 1 && !P.x && !P.z && !g.goal) cam.yaw += wrapAngle(g.dir + Math.PI - cam.yaw) * 0.0; if (keys.has('KeyQ')) cam.yaw -= dt * 1.5; if (keys.has('KeyR')) cam.yaw += dt * 1.5;
@@ -219,7 +221,7 @@ async function boot() {
   nav = new Nav(blocked, solids); makeThings(); FLOWERS.forEach((f, i) => { if (save.seeds[f.id] === 2) garden.put(i, true); }); garden.grow = garden.count / 15; ui.count(found(), planted()); ui.sync(save); if (save.pos && !blocked(...save.pos)) g.pos.set(save.pos[0], 0, save.pos[1]); g.y = footY(g.pos.x, g.pos.z);
   resize(); cam.t = 0; cam.look.set(-1.6, 2.2, -0.6); cam.dist = 23; cam.yaw = cam.y = 0.42; cam.p = 0.3; g.dir = 0.4; cat.root.rotation.y = 0.4; ui.progress(1); g.mode = 'title'; for (let i = 0; i < 30; i++) advance(1 / 30);
   // 空の生きものを、読みこみ画面のうちに一度だけ描いておく(はじめて現れたときに引っかからないように)
-  for (const k in life.o) { life.o[k].g.visible = true; life.o[k].g.position.copy(cam.look); } draw(); for (const k in life.o) life.hide(life.o[k]); renderer.info.reset(); ui.mode('title'); post.out.uniforms.fade.value = 1; g.ready = true;
+  for (const k in life.o) { life.o[k].g.visible = true; life.o[k].g.position.copy(cam.look); } draw(); for (const k in life.o) life.hide(life.o[k]); renderer.info.reset(); ui.mode('title'); post.out.uniforms.fade.value = 1; g.ready = true; audio.start(); // タイトルの曲。止められたら、最初にふれたときに鳴りだす
 }
 let last = 0; function frame(t) {
   requestAnimationFrame(frame); if (!g.ready) return; const raw = (t - last) / 1000 || 0, dt = Math.min(0.05, raw); last = t; if (dt <= 0) return; advance(dt); draw();

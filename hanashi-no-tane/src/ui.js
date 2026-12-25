@@ -16,6 +16,7 @@ export class UI {
     this.card = el('div', 'card', '<small></small><p></p><div class="row"></div>', root);
     this.note = el('div', 'panel note', '<h2>おだい帳</h2><p class="sub"></p><ol></ol><div class="row"></div>', root); this.menu = el('div', 'panel menu', '<h2>メニュー</h2>', root);
     this.title = el('div', 'title', '<h1><span>は</span><span>な</span><span>し</span><span>の</span><span>た</span><span>ね</span></h1><p>粘土の島で、おしゃべりのたねを さがそう</p>', root); this.load = el('div', 'load', '<span>こねています</span><i><b></b></i>', root);
+    this.snd = el('p', 'snd', '♪ どこかを押すと、おんがくが鳴ります', this.title);
     this.go = btn(this.title, 'go', 'あるきだす', () => on('start'));
     el('dl', 'how', '<div class="pc"><dt>クリック・WASD・← ↑ ↓ →</dt><dd>あるく</dd><dt>E・Enter</dt><dd>はなす・ひろう</dd><dt>右ドラッグ・ホイール</dt><dd>見まわす・ズーム</dd><dt>スペース</dt><dd>ぴょん</dd></div><div class="sp"><dt>タップ・長押し</dt><dd>あるく</dd><dt>2本指</dt><dd>見まわす・ズーム</dd></div>', this.title);
     btn(this.note.querySelector('.row'), 'main', 'おまかせで1つ', () => this.gacha()); btn(this.note.querySelector('.row'), '', 'とじる', () => this.close()); this.buildMenu();
@@ -34,6 +35,7 @@ export class UI {
   get panel() { return this.note.classList.contains('on') || this.menu.classList.contains('on'); }
   count(found, planted) { this.cnt.querySelector('b').textContent = found; const c = found - planted; this.cnt.querySelector('span').textContent = c > 0 ? `てもちの たね ${c}` : ''; }
   toast(t, ms = 3400) { this.toastBox.textContent = t; this.toastBox.classList.add('on'); clearTimeout(this.tt); this.tt = setTimeout(() => this.toastBox.classList.remove('on'), ms); }
+  sound(on) { this.snd.classList.toggle('on', on); }
   hint(t) { this.tip.textContent = t || ''; this.tip.classList.toggle('on', !!t); }
   ask(label, x, y) { const p = this.prompt; if (!label) { p.classList.remove('on'); this.label = null; return; } if (this.label !== label) { p.innerHTML = `<kbd>E</kbd>${label}`; this.label = label; } p.classList.add('on'); p.style.transform = `translate(-50%, -100%) translate(${x}px, ${y}px)`; }
   gaze(k) { if (k) { document.body.dataset.gaze = k; this.swap.innerHTML = `${k === 'sky' ? '遠くをながめる' : '空をながめる'}<kbd>E</kbd>`; } else delete document.body.dataset.gaze; }

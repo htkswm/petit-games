@@ -5,11 +5,21 @@ const HZ = (n) => 440 * 2 ** ((n - 69) / 12);
 // 和音ごとの、のせてよい音。やさしい長調の 8 小節
 const CHORDS = [[53, 60, 64, 69], [52, 59, 64, 67], [50, 57, 60, 65], [48, 55, 60, 64], [53, 60, 65, 69], [55, 59, 62, 67], [57, 60, 64, 67], [48, 55, 62, 64]];
 const SCALE = [72, 74, 76, 79, 81, 84, 86, 88];
+// タイトルの曲。和音は島の曲と同じで、メロディだけ決まっている。1 行が 1 小節、数字は [8 分音符で何番目か, 音の高さ]
+// 1 小節目の 6 つの音が「は・な・し・の・た・ね」
+const THEME = [
+  [[0, 76], [1, 79], [2, 81], [3, 79], [4, 84], [6, 81]], [[0, 79], [4, 76], [6, 79]], [[0, 74], [1, 76], [2, 79], [3, 76], [4, 81], [6, 79]], [[0, 76], [4, 79]],
+  [[0, 76], [1, 79], [2, 81], [3, 79], [4, 84], [6, 81]], [[0, 86], [3, 84], [4, 83], [6, 79]], [[0, 84], [2, 81], [4, 79], [6, 76]], [[0, 74], [2, 76], [4, 72]],
+  [[0, 84], [3, 81], [4, 84], [6, 88]], [[0, 86], [4, 83], [6, 79]], [[0, 81], [3, 84], [4, 81], [6, 77]], [[0, 79], [4, 76]],
+  [[0, 76], [1, 79], [2, 81], [3, 79], [4, 84], [6, 81]], [[0, 79], [2, 81], [4, 83], [6, 86]], [[0, 84], [2, 88], [4, 86], [6, 84]], [[0, 79], [4, 84]],
+];
 
 export class Audio {
-  constructor() { this.vol = { bgm: 0.5, se: 0.7 }; this.muted = false; this.night = 0; this.r = rng(2026); }
+  constructor() { this.vol = { bgm: 0.5, se: 0.7 }; this.muted = false; this.night = 0; this.r = rng(2026); this.scene = 'title'; }
+  get on() { return this.ctx?.state === 'running'; }
+  // ブラウザは、人が画面にふれるまで音を止めておくことがある。そのときは、ふれたあとにもう一度呼ぶと鳴りだす
   start() {
-    if (this.ctx) { this.ctx.resume(); return; }
+    if (this.ctx) { if (!this.on) this.ctx.resume().catch(() => {}); return; }
     const C = window.AudioContext || window.webkitAudioContext; if (!C) return; const c = (this.ctx = new C());
     const comp = c.createDynamicsCompressor(); comp.threshold.value = -16; comp.ratio.value = 4; this.master = c.createGain(); this.master.connect(comp).connect(c.destination);
     this.bgm = c.createGain(); this.se = c.createGain(); this.amb = c.createGain(); this.bgm.connect(this.master); this.se.connect(this.master); this.amb.connect(this.master);
@@ -29,14 +39,19 @@ export class Audio {
     const c = this.ctx, S = 60 / 76 / 2;
     while (this.next < c.currentTime + 0.5) {
       const k = this.beat % 64, bar = CHORDS[Math.floor(k / 8)], s = k % 8, r = this.r, t = this.next + (s % 2 ? S * 0.12 : 0), q = this.night;
-      if (s === 0) { this.pluck(bar[0] - 12, t, 0.2); for (const n of bar.slice(1)) this.tone(HZ(n), t, S * 9, 0.022, { type: 'triangle', out: this.bgm, wet: this.rev, attack: S * 2 }); }
+      if (s === 0) { this.tune = this.scene; /* 曲が替わるのは小節の頭。和音は続いているので、切れ目なくつながる */ this.pluck(bar[0] - 12, t, 0.2); for (const n of bar.slice(1)) this.tone(HZ(n), t, S * 9, 0.022, { type: 'triangle', out: this.bgm, wet: this.rev, attack: S * 2 }); }
+      if (this.tune === 'title') {
+        const m = THEME[Math.floor(this.beat / 8) % THEME.length].find((x) => x[0] === s);
+        if (m) { this.pluck(m[1], t, s ? 0.15 : 0.17); this.tone(HZ(m[1] + 12), t, 2.2, 0.02, { out: this.bgm, wet: this.rev }); } else if (s % 2) this.pluck(bar[1 + ((s >> 1) % 3)], t, 0.06);
+        this.next += S; this.beat++; continue;
+      }
       if ([2, 5].includes(s) || (s === 7 && r() < 0.3)) this.pluck(bar[1 + Math.floor(r() * 3)], t, 0.085);
       const play = s % 2 === 0 ? 0.68 - q * 0.25 : 0.2 - q * 0.12, phrase = Math.floor(this.beat / 64) % 4 === 3 ? 0.35 : 1;
       if (r() < play * phrase) { this.idx = clamp((this.idx ?? 3) + Math.round((r() - 0.5) * 3.4), 0, SCALE.length - 1); let n = SCALE[this.idx]; if (s === 0) n = bar.map((x) => x + 12).reduce((a, x) => (Math.abs(x - n) < Math.abs(a - n) ? x : a)); this.pluck(n - (q > 0.5 ? 12 : 0), t, 0.13 + r() * 0.05); }
       this.next += S; this.beat++;
     }
   }
-  update() { if (!this.ctx) return; if (this.next < this.ctx.currentTime - 1) this.next = this.ctx.currentTime + 0.05; this.music(); }
+  update() { if (!this.on) return; if (this.next < this.ctx.currentTime - 1) this.next = this.ctx.currentTime + 0.05; this.music(); }
   puff(t, len, f, v, q = 1) { const c = this.ctx, n = c.createBufferSource(); n.buffer = this.noise; const b = c.createBiquadFilter(); b.type = 'bandpass'; b.frequency.value = f; b.Q.value = q; const g = c.createGain(); g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(0.0001, t + len); n.connect(b).connect(g).connect(this.se); n.start(t, Math.random() * 3); n.stop(t + len + 0.02); }
   play(name, a = 0) {
     if (!this.ctx) return; const t = this.ctx.currentTime + 0.005, w = { wet: this.srev }, T = (n, d, l, v, o) => this.tone(HZ(n), t + d, l, v, { ...w, ...o });
