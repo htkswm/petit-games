@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>余白の森</title>
+<meta name="description" content="森にのみこまれた図書館を、小さな火と歩くゲーム。灯りをともして、本のつづきを話そう。">
+<meta name="theme-color" content="#0c1112">
+<meta property="og:title" content="余白の森">
+<meta property="og:description" content="森にのみこまれた図書館を、小さな火と歩くゲーム。灯りをともして、本のつづきを話そう。">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://htkswm.github.io/petit-games/yohaku-no-mori/">
+<meta property="og:image" content="https://htkswm.github.io/petit-games/yohaku-no-mori/thumb.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23141b1c'/%3E%3Cpath d='M16 5c4 6 6 9 6 13a6 6 0 0 1-12 0c0-4 2-7 6-13z' fill='%23f4a63c'/%3E%3Cpath d='M16 13c2 3 3 4 3 6a3 3 0 0 1-6 0c0-2 1-3 3-6z' fill='%23fff0c4'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="./style.css">
+</head>
+<body>
+<canvas id="c" aria-label="森の景色"></canvas>
+<div id="stick" hidden><i></i></div>
+<div id="ui">
+  <p id="goal" hidden></p>
+  <nav id="bar" hidden><button data-do="book"><kbd>N</kbd>余白帖</button><button data-do="menu"><kbd>Esc</kbd>メニュー</button></nav>
+  <button id="mark" hidden tabindex="-1"><i></i><span></span></button>
+  <p id="say" aria-live="polite"></p>
+  <p id="toast" role="status"></p>
+</div>
+
+<section id="title">
+  <div class="name"><h1>余白の森</h1><p>灯りをともして、<wbr>本のつづきを話そう</p></div>
+  <div class="go"><p id="load"><span>森に、霧がたちこめています</span><i><b></b></i></p><div id="start" hidden><button id="cont" class="big" hidden>つづきから</button><button id="fresh" class="big">はじめる</button><p class="how"></p></div></div>
+</section>
+
+<section id="read" class="pane" hidden role="dialog" aria-label="本を読む">
+  <div class="spread"><h2></h2><div class="text"></div></div>
+  <div class="ask"><span class="flame" aria-hidden="true"></span><p></p></div>
+  <div class="row"><button data-do="more">もうひとつ聞く</button><button data-do="close" class="main">本をとじる</button></div>
+</section>
+
+<section id="note" class="pane" hidden role="dialog" aria-label="余白帖">
+  <div class="sheet"><header><h2>余白帖</h2><p>見つけたお題が、ここに残ります</p></header><p class="q"></p><p class="from"></p><div class="row"><button data-do="any" class="main">おまかせで出す</button><button data-do="close">とじる</button></div><ol></ol></div>
+</section>
+
+<section id="menu" class="pane" hidden role="dialog" aria-label="メニュー">
+  <div class="sheet"><header><h2>ひとやすみ</h2></header>
+    <label>音楽<input type="range" id="bgm" min="0" max="1" step="0.05"></label>
+    <label>効果音・環境音<input type="range" id="se" min="0" max="1" step="0.05"></label>
+    <label>見まわす速さ<input type="range" id="sens" min="0.4" max="2" step="0.1"></label>
+    <label>明るさ<input type="range" id="lum" min="0.7" max="1.6" step="0.05"></label>
+    <label>画質<select id="qual"><option value="auto">おまかせ</option><option value="high">高い</option><option value="low">軽い</option></select></label>
+    <label>文字の大きさ<select id="font"><option value="1">ふつう</option><option value="1.25">大きい</option><option value="1.5">とても大きい</option></select></label>
+    <div class="row"><button data-do="close" class="main">森にもどる</button><button data-do="reset">はじめからにする</button></div>
+    <details><summary>操作のしかた</summary><div class="keys"></div></details>
+  </div>
+</section>
+
+<section id="end" hidden><div></div><button data-do="endclose">森にもどる</button></section>
+<noscript>このゲームは JavaScript を使います。</noscript>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
